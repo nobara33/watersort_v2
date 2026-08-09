@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Water Sort ver.2</title>
+<style>
+  :root {
+    --bg-top: #111827;
+    --bg-bottom: #070a10;
+    --panel: rgba(255, 255, 255, 0.055);
+    --line: rgba(255, 255, 255, 0.16);
+    --text: #f7f8fb;
+    --subtext: #aab2c4;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+    background:
+      radial-gradient(
+        circle at 50% -10%,
+        rgba(74, 115, 180, 0.20),
+        transparent 34%
+      ),
+      linear-gradient(180deg, var(--bg-top), var(--bg-bottom) 62%);
+    user-select: none;
+  }
+
+  .app {
+    flex: 0 0 1120px;
+    width: 1120px;
+    padding: 14px 16px 18px;
+    transform-origin: top center;
+    will-change: transform;
+  }
+
+  header {
+    margin-bottom: 12px;
+    text-align: center;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    line-height: 1.12;
+  }
+
+  .panel {
+    padding: 12px 14px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(8px);
+  }
+
+  .toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .difficulty-group {
+    justify-self: start;
+  }
+
+  .action-group {
+    justify-self: end;
+  }
+
+  button.control {
+    appearance: none;
+    height: 48px;
+    padding: 0 17px;
+    color: #eef2f8;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    transition:
+      transform 0.14s ease,
+      background 0.14s ease,
+      border-color 0.14s ease,
+      opacity 0.14s ease;
+  }
+
+  button.control:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.30);
+  }
+
+  button.control.active {
+    background: rgba(125, 211, 252, 0.17);
+    border-color: rgba(125, 211, 252, 0.70);
+    box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.10) inset;
+  }
+
+  button.control.next {
+    min-width: 88px;
+    color: #051019;
+    background: #b9e7fb;
+    border-color: #d8f2fd;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  button.control.next:hover:not(:disabled) {
+    background: #d4f2ff;
+  }
+
+  button.control:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+
+  .move-info {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    min-width: 190px;
+    padding: 0 20px;
+    color: #f7f8fb;
+    background: rgba(255, 255, 255, 0.075);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.035em;
+    white-space: nowrap;
+  }
+
+  #clearMessage {
+    height: 54px;
+    margin-top: 6px;
+    color: #f8fdff;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  #clearMessage.show {
+    opacity: 1;
+    transform: translateY(0);
+    text-shadow: 0 0 18px rgba(125, 211, 252, 0.75);
+  }
+
+  #clearMessage .stars {
+    color: #ffd447;
+    letter-spacing: 0.08em;
+  }
+
+  #clearMessage .result-detail {
+    display: block;
+    margin-top: 3px;
+    color: var(--subtext);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-shadow: none;
+  }
+
+  .board-wrap {
+    display: grid;
+    place-items: center;
+    margin-top: 0;
+  }
+
+  #board {
+    --cols: 6;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 82px);
+    align-items: end;
+    justify-content: center;
+    gap: 28px 38px;
+    width: 100%;
+    padding: 12px 8px 0;
+  }
+
+  .tube {
+    position: relative;
+    width: 82px;
+    height: 206px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    outline: none;
+    cursor: pointer;
+    transition: transform 0.18s ease, filter 0.18s ease;
+  }
+
+  .tube:hover {
+    transform: translateY(-4px);
+  }
+
+  .tube.selected {
+    transform: translateY(-16px);
+    filter: drop-shadow(0 0 11px rgba(125, 211, 252, 0.70));
+  }
+
+  .tube.completed {
+    filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.14));
+  }
+
+  .tube.selected.completed {
+    filter: drop-shadow(0 0 11px rgba(125, 211, 252, 0.70));
+  }
+
+  .tube.pulse .glass {
+    animation: pulse 0.34s ease;
+  }
+
+  .tube.shake {
+    animation: shake 0.26s ease;
+  }
+
+  .glass {
+    position: absolute;
+    left: 7px;
+    bottom: 0;
+    width: 68px;
+    height: 188px;
+    overflow: hidden;
+    background:
+      linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.035),
+        rgba(255, 255, 255, 0.075) 18%,
+        rgba(255, 255, 255, 0.018) 54%,
+        rgba(255, 255, 255, 0.055)
+      );
+    border-left: 3px solid rgba(235, 245, 255, 0.63);
+    border-right: 3px solid rgba(235, 245, 255, 0.63);
+    border-bottom: 3px solid rgba(235, 245, 255, 0.70);
+    border-radius: 0 0 31px 31px;
+    box-shadow:
+      inset 7px 0 11px rgba(255, 255, 255, 0.035),
+      inset -7px 0 11px rgba(0, 0, 0, 0.12),
+      0 12px 24px rgba(0, 0, 0, 0.20);
+  }
+
+  .glass::before {
+    content: "";
+    position: absolute;
+    z-index: 20;
+    left: -3px;
+    top: -3px;
+    width: 68px;
+    height: 12px;
+    background: rgba(10, 16, 28, 0.72);
+    border: 3px solid rgba(240, 248, 255, 0.72);
+    border-radius: 50%;
+    box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.08);
+  }
+
+  .glass::after {
+    content: "";
+    position: absolute;
+    z-index: 18;
+    left: 9px;
+    top: 18px;
+    bottom: 21px;
+    width: 5px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22),
+      rgba(255, 255, 255, 0.025)
+    );
+    border-radius: 99px;
+    pointer-events: none;
+  }
+
+  .liquid {
+    position: absolute;
+    z-index: 5;
+    left: 3px;
+    width: 56px;
+    height: 43px;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow:
+      inset 0 8px 12px rgba(255, 255, 255, 0.12),
+      inset 0 -8px 14px rgba(0, 0, 0, 0.10);
+    transition: bottom 0.22s ease;
+  }
+
+  .liquid.bottom {
+    border-radius: 0 0 24px 24px;
+  }
+
+  .liquid::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 5px;
+    width: 11px;
+    height: 22px;
+    background: rgba(255, 255, 255, 0.10);
+    border-radius: 50%;
+    transform: rotate(10deg);
+  }
+
+  .fx {
+    position: absolute;
+    inset: 0;
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  /* 1番：赤・細かいギンガムチェック */
+  .fx.gingham-small {
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.16) 0 5px,
+        rgba(185, 0, 0, 0.10) 5px 10px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.16) 0 5px,
+        rgba(185, 0, 0, 0.10) 5px 10px
+      );
+    opacity: 0.82;
+    mix-blend-mode: overlay;
+  }
+
+  /* 2番：黄・同系色の横ストライプ */
+  .fx.horizontal-stripes {
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 247, 104, 0.48) 0 5px,
+        rgba(255, 220, 0, 0.10) 5px 10px,
+        rgba(235, 180, 0, 0.30) 10px 14px
+      );
+    opacity: 0.92;
+  }
+
+  /* 3番：黄緑・マスクメロン風の網目 */
+  .fx.melon-net {
+    background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NiIgaGVpZ2h0PSI0MyIgdmlld0JveD0iMCAwIDU2IDQzIj4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmM2ZmZDgiIHN0cm9rZS1vcGFjaXR5PSIwLjc4IiBzdHJva2Utd2lkdGg9IjEuNzUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNLTMgOSBDNCAyLCAxMCA0LCAxNSAxMSBDMjAgMTgsIDI2IDE4LCAzMSAxMSBDMzYgNCwgNDMgMywgNDkgMTAgQzU0IDE3LCA2MCAxNywgNjQgMTEiLz4KICAgIDxwYXRoIGQ9Ik0tNCAyOSBDMyAyMiwgOSAyMywgMTQgMzEgQzE5IDM4LCAyNSAzOCwgMzAgMzEgQzM1IDIzLCA0MiAyMiwgNDggMjkgQzUzIDM2LCA1OSAzNiwgNjQgMzAiLz4KICAgIDxwYXRoIGQ9Ik03IC01IEMyIDMsIDQgMTAsIDEyIDE1IEMyMCAyMCwgMjAgMjYsIDEzIDMzIEM3IDM5LCA4IDQ1LCAxMyA0OSIvPgogICAgPHBhdGggZD0iTTI4IC01IEMyMyAzLCAyNSAxMCwgMzMgMTUgQzQxIDIwLCA0MSAyNiwgMzQgMzMgQzI4IDM5LCAyOSA0NSwgMzQgNDkiLz4KICAgIDxwYXRoIGQ9Ik00OSAtNSBDNDQgMywgNDYgMTAsIDU0IDE1IEM2MiAyMCwgNjIgMjYsIDU1IDMzIEM0OSAzOSwgNTAgNDUsIDU1IDQ5Ii8+CiAgPC9nPgo8L3N2Zz4=");
+    background-size: 56px 43px;
+    background-repeat: repeat;
+    mix-blend-mode: screen;
+  }
+
+  /* 4番：水色・濃いめのトルコ石風マーブル */
+  .fx.marble-strong {
+    background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NiIgaGVpZ2h0PSI0MyIgdmlld0JveD0iMCAwIDU2IDQzIj4KICA8ZyBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBhdGggZD0iTS01IDcgQzQgMywgOCAxMiwgMTcgOSBDMjUgNiwgMjUgMTcsIDM0IDE1IEM0MyAxMywgNDUgNCwgNjEgOCIgc3Ryb2tlPSIjMTQ3YjljIiBzdHJva2Utb3BhY2l0eT0iMC42MiIgc3Ryb2tlLXdpZHRoPSIyLjEiLz4KICAgIDxwYXRoIGQ9Ik0tNCAzMCBDNSAyMywgMTIgMzQsIDIxIDI5IEMzMCAyNCwgMzMgMzcsIDQzIDMyIEM1MCAyOCwgNTUgMzAsIDYyIDI1IiBzdHJva2U9IiMwZjZjOGIiIHN0cm9rZS1vcGFjaXR5PSIwLjU0IiBzdHJva2Utd2lkdGg9IjEuOCIvPgogICAgPHBhdGggZD0iTTEwIC01IEMxMyA1LCA3IDExLCAxNCAxOSBDMjIgMjgsIDE1IDM0LCAxOCA0OCIgc3Ryb2tlPSIjZDlmYmZmIiBzdHJva2Utb3BhY2l0eT0iMC43MCIgc3Ryb2tlLXdpZHRoPSIxLjg1Ii8+CiAgICA8cGF0aCBkPSJNMzkgLTUgQzM1IDUsIDQ0IDEwLCAzOCAxOCBDMzEgMjcsIDQ0IDM0LCA0MCA0OCIgc3Ryb2tlPSIjZTlmZmZmIiBzdHJva2Utb3BhY2l0eT0iMC42NCIgc3Ryb2tlLXdpZHRoPSIxLjc1Ii8+CiAgPC9nPgo8L3N2Zz4=");
+    background-size: 56px 43px;
+    background-repeat: repeat;
+  }
+
+  /* 5番：緑・規則的なアーガイル風ひし形 */
+  .fx.argyle {
+    background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSIyMiIgdmlld0JveD0iMCAwIDI4IDIyIj4KICA8cGF0aCBkPSJNMTQgMCBMMjggMTEgTDE0IDIyIEwwIDExIFoiIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNTUiIHN0cm9rZT0iI2Q2ZjdjNyIgc3Ryb2tlLW9wYWNpdHk9IjAuMzgiIHN0cm9rZS13aWR0aD0iMS4zNSIvPgogIDxwYXRoIGQ9Ik0wIDAgTDE0IDExIEwyOCAwIE0wIDIyIEwxNCAxMSBMMjggMjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwM2YxMyIgc3Ryb2tlLW9wYWNpdHk9IjAuMjIiIHN0cm9rZS13aWR0aD0iMSIvPgo8L3N2Zz4=");
+    background-size: 28px 22px;
+    background-repeat: repeat;
+  }
+
+  /* 6番：コーラ色・板チョコ風の区画 */
+  .fx.chocolate-block {
+    inset: 4px 5px 5px;
+    background:
+      linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.16),
+        rgba(255, 255, 255, 0.02) 35%,
+        rgba(0, 0, 0, 0.20) 78%,
+        rgba(0, 0, 0, 0.31)
+      );
+    border: 2px solid rgba(52, 23, 11, 0.50);
+    border-radius: 5px;
+    box-shadow:
+      inset 2px 2px 3px rgba(255, 255, 255, 0.12),
+      inset -3px -3px 4px rgba(0, 0, 0, 0.24),
+      0 0 0 1px rgba(255, 224, 190, 0.07);
+  }
+
+  /* 7番：橙・縦ストライプ */
+  .fx.vertical-stripes {
+    background:
+      repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.15) 0 5px,
+        rgba(255, 255, 255, 0.015) 5px 10px,
+        rgba(0, 0, 0, 0.08) 10px 14px
+      );
+    opacity: 0.78;
+    mix-blend-mode: screen;
+  }
+
+  /* 8番：青・各ブロック内の斜めストライプ ／ */
+  .fx.diagonal-forward {
+    background:
+      repeating-linear-gradient(
+        135deg,
+        rgba(101, 174, 255, 0.46) 0 7px,
+        rgba(0, 74, 222, 0.24) 7px 14px
+      );
+    opacity: 0.96;
+  }
+
+  /* 9番：ピンク・中くらいの気泡 */
+  .fx.bubbles-medium {
+    background:
+      radial-gradient(circle at 13px 9px, rgba(255, 255, 255, 0.50) 0 2.8px, rgba(255, 255, 255, 0.18) 2.9px 3.4px, transparent 3.5px),
+      radial-gradient(circle at 39px 12px, rgba(255, 255, 255, 0.46) 0 2.5px, rgba(255, 255, 255, 0.16) 2.6px 3.1px, transparent 3.2px),
+      radial-gradient(circle at 23px 25px, rgba(255, 255, 255, 0.44) 0 2.6px, rgba(255, 255, 255, 0.14) 2.7px 3.2px, transparent 3.3px),
+      radial-gradient(circle at 46px 29px, rgba(255, 255, 255, 0.42) 0 2.2px, rgba(255, 255, 255, 0.14) 2.3px 2.8px, transparent 2.9px),
+      radial-gradient(circle at 11px 31px, rgba(255, 255, 255, 0.38) 0 1.9px, rgba(255, 255, 255, 0.12) 2px 2.5px, transparent 2.6px);
+    mix-blend-mode: screen;
+  }
+
+  /* 10番：生成り・無地（追加模様なし） */
+
+  /* 11番：青紫・大きめで薄いラメ */
+  .fx.glitter-large {
+    background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1NiIgaGVpZ2h0PSI0MyIgdmlld0JveD0iMCAwIDU2IDQzIj4KICA8ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMzgiPgogICAgPHBhdGggZD0iTTEzIDQgTDE0LjggOS4yIEwyMCAxMSBMMTQuOCAxMi44IEwxMyAxOCBMMTEuMiAxMi44IEw2IDExIEwxMS4yIDkuMiBaIi8+CiAgICA8cGF0aCBkPSJNNDIgOCBMNDMuNSAxMi41IEw0OCAxNCBMNDMuNSAxNS41IEw0MiAyMCBMNDAuNSAxNS41IEwzNiAxNCBMNDAuNSAxMi41IFoiLz4KICAgIDxwYXRoIGQ9Ik0yOCAyMyBMMzAuMiAyOS4yIEwzNi41IDMxLjUgTDMwLjIgMzMuNyBMMjggNDAgTDI1LjggMzMuNyBMMTkuNSAzMS41IEwyNS44IDI5LjIgWiIvPgogIDwvZz4KICA8ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMjUiPgogICAgPGNpcmNsZSBjeD0iNyIgY3k9IjMwIiByPSIxLjUiLz48Y2lyY2xlIGN4PSI1MCIgY3k9IjMxIiByPSIxLjQiLz48Y2lyY2xlIGN4PSIzMSIgY3k9IjgiIHI9IjEuMiIvPgogIDwvZz4KPC9zdmc+");
+    background-size: 56px 43px;
+    background-repeat: repeat;
+    mix-blend-mode: screen;
+  }
+
+  /* 12番：赤紫・各ブロック内の斜めストライプ ＼\ */
+  .fx.diagonal-back {
+    background:
+      repeating-linear-gradient(
+        45deg,
+        rgba(255, 103, 218, 0.44) 0 7px,
+        rgba(178, 0, 120, 0.25) 7px 14px
+      );
+    opacity: 0.96;
+  }
+
+  .liquid.hidden-layer {
+    background:
+      linear-gradient(
+        180deg,
+        #767c87 0%,
+        #545a65 42%,
+        #343943 100%
+      ) !important;
+    box-shadow:
+      inset 0 8px 12px rgba(255, 255, 255, 0.10),
+      inset 0 -8px 14px rgba(0, 0, 0, 0.20);
+  }
+
+  .liquid.hidden-layer::after {
+    opacity: 0.34;
+  }
+
+  .hidden-question {
+    position: absolute;
+    z-index: 12;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgba(255, 255, 255, 0.94);
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+  }
+
+  .empty-mark {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 76px;
+    color: rgba(255, 255, 255, 0.12);
+    text-align: center;
+    font-size: 18px;
+    pointer-events: none;
+  }
+
+  @keyframes pulse {
+    0% { filter: brightness(1); }
+    45% { filter: brightness(1.38); }
+    100% { filter: brightness(1); }
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>WATER SORT ver.2</h1>
+  </header>
+
+  <div class="panel">
+    <div class="toolbar">
+      <div class="group difficulty-group" aria-label="難易度">
+        <button class="control difficulty" data-level="easy">初級 6色</button>
+        <button class="control difficulty active" data-level="medium">中級 10色</button>
+        <button class="control difficulty" data-level="hard">上級 12色</button>
+        <button class="control difficulty" data-level="oni">鬼 12色</button>
+      </div>
+
+      <div id="moveInfo" class="move-info">手数：0　目標：--</div>
+
+      <div class="group action-group">
+        <button class="control" id="undoBtn">1つ戻る</button>
+        <button class="control" id="resetBtn">元に戻す</button>
+        <button class="control next" id="nextBtn">NEXT</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="clearMessage">CLEAR!</div>
+
+  <div class="board-wrap">
+    <div id="board" aria-label="ウォーターソート盤面"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const CAPACITY = 4;
+
+  const LEVELS = {
+    easy: {
+      name: "初級",
+      colors: 6,
+      attempts: 180,
+      steps: 42
+    },
+    medium: {
+      name: "中級",
+      colors: 10,
+      attempts: 220,
+      steps: 68
+    },
+    hard: {
+      name: "上級",
+      colors: 12,
+      attempts: 260,
+      steps: 82
+    },
+    oni: {
+      name: "鬼",
+      colors: 12,
+      oni: true
+    }
+  };
+
+  const ONI_CONFIG = {
+    colorCount: 12,
+    emptyTubeCount: 1,
+    hiddenLayerCount: 10,
+    attempts: 2200,
+    steps: 130,
+    minReverseMoves: 27,
+    minTransitions: 25,
+    minMixedTubes: 12,
+    minSingleTopRuns: 11,
+    targetFloor: 45,
+    revealTargetAllowance: 16
+  };
+
+  /*
+    確定済みの12色と模様。
+    初級：1～6
+    中級：1～10
+    上級・鬼：1～12
+  */
+  const COLOR_DATA = [
+    { name: "赤",     color: "#ff2d2d", texture: "gingham-small" },
+    { name: "黄",     color: "#ffdc18", texture: "horizontal-stripes" },
+    { name: "黄緑",   color: "#a7e447", texture: "melon-net" },
+    { name: "水色",   color: "#45c9ff", texture: "marble-strong" },
+    { name: "緑",     color: "#008000", texture: "argyle" },
+    { name: "コーラ", color: "#6b3f21", texture: "chocolate-block" },
+    { name: "橙",     color: "#ff8a3d", texture: "vertical-stripes" },
+    { name: "青",     color: "#176cf5", texture: "diagonal-forward" },
+    { name: "ピンク", color: "#ff6fb1", texture: "bubbles-medium" },
+    { name: "生成り", color: "#f2e6c9", texture: null },
+    { name: "青紫",   color: "#6d5dfc", texture: "glitter-large" },
+    { name: "赤紫",   color: "#e116b5", texture: "diagonal-back" }
+  ];
+
+  const app = document.querySelector(".app");
+  const board = document.getElementById("board");
+  const undoBtn = document.getElementById("undoBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const moveInfo = document.getElementById("moveInfo");
+  const clearMessage = document.getElementById("clearMessage");
+  const difficultyButtons = [...document.querySelectorAll(".difficulty")];
+
+  let levelKey = "medium";
+  let state = [];
+  let initialState = [];
+  let history = [];
+
+  /* 鬼モード専用 */
+  let hiddenIds = new Set();
+  let knownIds = new Set();
+  let initialKnownIds = new Set();
+
+  let moveCount = 0;
+  let targetMoves = 0;
+  let selected = null;
+  let cleared = false;
+  let pulseIndex = null;
+  let shakeIndex = null;
+  let fitRequest = null;
+
+  function isOniMode() {
+    return levelKey === "oni";
+  }
+
+  /*
+    ブラウザの幅と高さの両方を基準に、アプリ全体を同じ比率で
+    自動拡大・縮小します。最大倍率は1.20倍です。
+  */
+  function fitAppToViewport() {
+    if (fitRequest !== null) {
+      cancelAnimationFrame(fitRequest);
+    }
+
+    fitRequest = requestAnimationFrame(() => {
+      const horizontalMargin = 18;
+      const verticalMargin = 12;
+      const naturalWidth = app.offsetWidth;
+      const naturalHeight = app.scrollHeight;
+      const widthScale = (window.innerWidth - horizontalMargin) / naturalWidth;
+      const heightScale = (window.innerHeight - verticalMargin) / naturalHeight;
+      const scale = Math.max(
+        0.35,
+        Math.min(widthScale, heightScale, 1.20)
+      );
+
+      app.style.transform = `scale(${scale})`;
+      fitRequest = null;
+    });
+  }
+
+  /* ---------- 通常モード：従来処理 ---------- */
+
+  function cloneState(source) {
+    return source.map(tube => [...tube]);
+  }
+
+  function topRunLength(tube) {
+    if (!tube.length) {
+      return 0;
+    }
+
+    const color = tube[tube.length - 1];
+    let count = 1;
+
+    for (let i = tube.length - 2; i >= 0; i--) {
+      if (tube[i] !== color) {
+        break;
+      }
+      count++;
+    }
+
+    return count;
+  }
+
+  function isCompleteTube(tube) {
+    return (
+      tube.length === CAPACITY &&
+      tube.every(color => color === tube[0])
+    );
+  }
+
+  function isSolved(position) {
+    return position.every(
+      tube => tube.length === 0 || isCompleteTube(tube)
+    );
+  }
+
+  function solvedState(colorCount) {
+    const result = [];
+
+    for (let color = 0; color < colorCount; color++) {
+      result.push([color, color, color, color]);
+    }
+
+    result.push([], []);
+    return result;
+  }
+
+  function pour(position, from, to) {
+    if (from === to) {
+      return 0;
+    }
+
+    const source = position[from];
+    const destination = position[to];
+
+    if (!source.length || destination.length >= CAPACITY) {
+      return 0;
+    }
+
+    const color = source[source.length - 1];
+
+    if (
+      destination.length &&
+      destination[destination.length - 1] !== color
+    ) {
+      return 0;
+    }
+
+    const amount = Math.min(
+      topRunLength(source),
+      CAPACITY - destination.length
+    );
+
+    if (amount <= 0) {
+      return 0;
+    }
+
+    const moved = source.splice(source.length - amount, amount);
+    destination.push(...moved);
+
+    return amount;
+  }
+
+  function reverseCandidates(position) {
+    const candidates = [];
+
+    for (let from = 0; from < position.length; from++) {
+      const source = position[from];
+
+      if (!source.length) {
+        continue;
+      }
+
+      const color = source[source.length - 1];
+      const runLength = topRunLength(source);
+
+      for (let amount = 1; amount <= runLength; amount++) {
+        if (amount === runLength && runLength < source.length) {
+          continue;
+        }
+
+        for (let to = 0; to < position.length; to++) {
+          if (to === from) {
+            continue;
+          }
+
+          const destination = position[to];
+
+          if (destination.length + amount > CAPACITY) {
+            continue;
+          }
+
+          if (
+            destination.length &&
+            destination[destination.length - 1] === color
+          ) {
+            continue;
+          }
+
+          let weight = 1;
+
+          if (
+            destination.length &&
+            destination[destination.length - 1] !== color
+          ) {
+            weight += 6;
+          }
+
+          if (source.length > amount) {
+            weight += 2;
+          }
+
+          if (!destination.length) {
+            weight *= 0.55;
+          }
+
+          candidates.push({ from, to, amount, weight });
+        }
+      }
+    }
+
+    return candidates;
+  }
+
+  function weightedPick(items) {
+    const total = items.reduce((sum, item) => sum + item.weight, 0);
+    let random = Math.random() * total;
+
+    for (const item of items) {
+      random -= item.weight;
+
+      if (random <= 0) {
+        return item;
+      }
+    }
+
+    return items[items.length - 1];
+  }
+
+  function applyReverse(position, move) {
+    const source = position[move.from];
+    const destination = position[move.to];
+    const moved = source.splice(source.length - move.amount, move.amount);
+    destination.push(...moved);
+  }
+
+  function disorderScore(position) {
+    let transitions = 0;
+    let mixedTubes = 0;
+    let occupiedTubes = 0;
+
+    for (const tube of position) {
+      if (!tube.length) {
+        continue;
+      }
+
+      occupiedTubes++;
+      let localTransitions = 0;
+
+      for (let i = 1; i < tube.length; i++) {
+        if (tube[i] !== tube[i - 1]) {
+          localTransitions++;
+        }
+      }
+
+      transitions += localTransitions;
+
+      if (localTransitions > 0) {
+        mixedTubes++;
+      }
+    }
+
+    return transitions * 3 + mixedTubes * 2 + occupiedTubes * 0.15;
+  }
+
+  function countEmpty(position) {
+    return position.filter(tube => tube.length === 0).length;
+  }
+
+  function validateGeneratedPuzzle(position, reverseMoves, colorCount) {
+    const test = cloneState(position);
+
+    for (let i = reverseMoves.length - 1; i >= 0; i--) {
+      const move = reverseMoves[i];
+      const moved = pour(test, move.to, move.from);
+
+      if (moved !== move.amount) {
+        return false;
+      }
+    }
+
+    return (
+      JSON.stringify(test) ===
+      JSON.stringify(solvedState(colorCount))
+    );
+  }
+
+  function shuffleTubes(position) {
+    const result = cloneState(position);
+
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+
+    return result;
+  }
+
+  function generatePuzzle(colorCount, attempts, steps) {
+    let best = null;
+    let bestScore = -Infinity;
+    let bestTargetMoves = 0;
+
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      const candidate = solvedState(colorCount);
+      const reverseMoves = [];
+
+      for (let step = 0; step < steps; step++) {
+        const moves = reverseCandidates(candidate);
+
+        if (!moves.length) {
+          break;
+        }
+
+        const move = weightedPick(moves);
+        applyReverse(candidate, move);
+        reverseMoves.push(move);
+      }
+
+      if (countEmpty(candidate) !== 2) {
+        continue;
+      }
+
+      if (isSolved(candidate)) {
+        continue;
+      }
+
+      if (!validateGeneratedPuzzle(candidate, reverseMoves, colorCount)) {
+        continue;
+      }
+
+      const score = disorderScore(candidate);
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = cloneState(candidate);
+        bestTargetMoves = reverseMoves.length;
+      }
+    }
+
+    if (!best) {
+      return generatePuzzle(colorCount, attempts + 120, steps);
+    }
+
+    return {
+      state: shuffleTubes(best),
+      targetMoves: bestTargetMoves
+    };
+  }
+
+  /* ---------- 鬼モード：空き1本・隠し10層 ---------- */
+
+  function cloneUnitState(source) {
+    return source.map(tube => tube.map(unit => ({ ...unit })));
+  }
+
+  function shuffleArray(items) {
+    const result = [...items];
+
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+
+    return result;
+  }
+
+  function oniTopColorRunLength(tube) {
+    if (!tube.length) {
+      return 0;
+    }
+
+    const color = tube[tube.length - 1];
+    let count = 1;
+
+    for (let i = tube.length - 2; i >= 0; i--) {
+      if (tube[i] !== color) {
+        break;
+      }
+      count++;
+    }
+
+    return count;
+  }
+
+  function oniSolvedColorState() {
+    const result = [];
+
+    for (let color = 0; color < ONI_CONFIG.colorCount; color++) {
+      result.push([color, color, color, color]);
+    }
+
+    for (let i = 0; i < ONI_CONFIG.emptyTubeCount; i++) {
+      result.push([]);
+    }
+
+    return result;
+  }
+
+  function oniPourColors(position, from, to) {
+    if (from === to) {
+      return 0;
+    }
+
+    const source = position[from];
+    const destination = position[to];
+
+    if (!source.length || destination.length >= CAPACITY) {
+      return 0;
+    }
+
+    const color = source[source.length - 1];
+
+    if (
+      destination.length &&
+      destination[destination.length - 1] !== color
+    ) {
+      return 0;
+    }
+
+    const amount = Math.min(
+      oniTopColorRunLength(source),
+      CAPACITY - destination.length
+    );
+
+    if (amount <= 0) {
+      return 0;
+    }
+
+    const moved = source.splice(source.length - amount, amount);
+    destination.push(...moved);
+    return amount;
+  }
+
+  function oniReverseCandidates(position) {
+    const candidates = [];
+
+    for (let from = 0; from < position.length; from++) {
+      const source = position[from];
+
+      if (!source.length) {
+        continue;
+      }
+
+      const color = source[source.length - 1];
+      const runLength = oniTopColorRunLength(source);
+
+      for (let amount = 1; amount <= runLength; amount++) {
+        if (amount === runLength && runLength < source.length) {
+          continue;
+        }
+
+        for (let to = 0; to < position.length; to++) {
+          if (to === from) {
+            continue;
+          }
+
+          const destination = position[to];
+
+          if (destination.length + amount > CAPACITY) {
+            continue;
+          }
+
+          if (
+            destination.length &&
+            destination[destination.length - 1] === color
+          ) {
+            continue;
+          }
+
+          let weight = 1;
+
+          if (
+            destination.length &&
+            destination[destination.length - 1] !== color
+          ) {
+            weight += 6;
+          }
+
+          if (source.length > amount) {
+            weight += 2;
+          }
+
+          if (!destination.length) {
+            weight *= 0.55;
+          }
+
+          candidates.push({ from, to, amount, weight });
+        }
+      }
+    }
+
+    return candidates;
+  }
+
+  function oniIsSolvedColorState(position) {
+    return position.every(tube => (
+      tube.length === 0 ||
+      (
+        tube.length === CAPACITY &&
+        tube.every(color => color === tube[0])
+      )
+    ));
+  }
+
+  function oniPuzzleMetrics(position, reverseMoveCount) {
+    let transitions = 0;
+    let mixedTubes = 0;
+    let singleTopRuns = 0;
+    let sameColorAdjacencies = 0;
+
+    for (const tube of position) {
+      if (!tube.length) {
+        continue;
+      }
+
+      let localTransitions = 0;
+
+      for (let i = 1; i < tube.length; i++) {
+        if (tube[i] !== tube[i - 1]) {
+          localTransitions++;
+        } else {
+          sameColorAdjacencies++;
+        }
+      }
+
+      transitions += localTransitions;
+
+      if (localTransitions > 0) {
+        mixedTubes++;
+      }
+
+      if (oniTopColorRunLength(tube) === 1) {
+        singleTopRuns++;
+      }
+    }
+
+    const score =
+      transitions * 14 +
+      mixedTubes * 8 +
+      singleTopRuns * 4 +
+      reverseMoveCount * 1.2 -
+      sameColorAdjacencies * 3;
+
+    return {
+      transitions,
+      mixedTubes,
+      singleTopRuns,
+      sameColorAdjacencies,
+      score
+    };
+  }
+
+  function oniCountEmpty(position) {
+    return position.filter(tube => tube.length === 0).length;
+  }
+
+  function oniValidateGeneratedPuzzle(position, reverseMoves) {
+    const test = cloneState(position);
+
+    for (let i = reverseMoves.length - 1; i >= 0; i--) {
+      const move = reverseMoves[i];
+      const moved = oniPourColors(test, move.to, move.from);
+
+      if (moved !== move.amount) {
+        return false;
+      }
+    }
+
+    return (
+      JSON.stringify(test) ===
+      JSON.stringify(oniSolvedColorState())
+    );
+  }
+
+  function oniShuffleTubes(position) {
+    return shuffleArray(position.map(tube => [...tube]));
+  }
+
+  function generateOniPuzzle() {
+    let best = null;
+    let bestScore = -Infinity;
+    let bestTargetMoves = 0;
+    let bestQualified = null;
+    let bestQualifiedScore = -Infinity;
+    let bestQualifiedTargetMoves = 0;
+
+    for (let attempt = 0; attempt < ONI_CONFIG.attempts; attempt++) {
+      const candidate = oniSolvedColorState();
+      const reverseMoves = [];
+
+      for (let step = 0; step < ONI_CONFIG.steps; step++) {
+        const moves = oniReverseCandidates(candidate);
+
+        if (!moves.length) {
+          break;
+        }
+
+        const move = weightedPick(moves);
+        applyReverse(candidate, move);
+        reverseMoves.push(move);
+      }
+
+      if (oniCountEmpty(candidate) !== ONI_CONFIG.emptyTubeCount) {
+        continue;
+      }
+
+      if (oniIsSolvedColorState(candidate)) {
+        continue;
+      }
+
+      if (!oniValidateGeneratedPuzzle(candidate, reverseMoves)) {
+        continue;
+      }
+
+      const metrics = oniPuzzleMetrics(candidate, reverseMoves.length);
+
+      if (metrics.score > bestScore) {
+        bestScore = metrics.score;
+        best = cloneState(candidate);
+        bestTargetMoves = reverseMoves.length;
+      }
+
+      const qualified =
+        reverseMoves.length >= ONI_CONFIG.minReverseMoves &&
+        metrics.transitions >= ONI_CONFIG.minTransitions &&
+        metrics.mixedTubes >= ONI_CONFIG.minMixedTubes &&
+        metrics.singleTopRuns >= ONI_CONFIG.minSingleTopRuns;
+
+      if (qualified && metrics.score > bestQualifiedScore) {
+        bestQualifiedScore = metrics.score;
+        bestQualified = cloneState(candidate);
+        bestQualifiedTargetMoves = reverseMoves.length;
+      }
+    }
+
+    const chosen = bestQualified || best;
+    const chosenTargetMoves = bestQualified
+      ? bestQualifiedTargetMoves
+      : bestTargetMoves;
+
+    if (!chosen) {
+      throw new Error("鬼モードの問題を生成できませんでした。NEXTを押して再試行してください。");
+    }
+
+    return {
+      state: oniShuffleTubes(chosen),
+      targetMoves: chosenTargetMoves
+    };
+  }
+
+  function addUnitIds(colorPosition) {
+    let nextId = 1;
+
+    return colorPosition.map(tube => (
+      tube.map(color => ({
+        id: nextId++,
+        color
+      }))
+    ));
+  }
+
+  function chooseHiddenLayers(position) {
+    const tubeOptions = [];
+
+    for (let tubeIndex = 0; tubeIndex < position.length; tubeIndex++) {
+      const tube = position[tubeIndex];
+
+      if (tube.length < 2) {
+        continue;
+      }
+
+      const preferred = [];
+      const fallback = [];
+
+      for (let layerIndex = 0; layerIndex < tube.length - 1; layerIndex++) {
+        if (tube[layerIndex].color === tube[layerIndex + 1].color) {
+          continue;
+        }
+
+        if (layerIndex <= 1) {
+          preferred.push(layerIndex);
+        } else {
+          fallback.push(layerIndex);
+        }
+      }
+
+      if (preferred.length || fallback.length) {
+        tubeOptions.push({
+          tubeIndex,
+          preferred,
+          fallback
+        });
+      }
+    }
+
+    if (tubeOptions.length < ONI_CONFIG.hiddenLayerCount) {
+      throw new Error("鬼モード向けの隠し層を10本に分散できませんでした。");
+    }
+
+    const preferredTubes = shuffleArray(
+      tubeOptions.filter(option => option.preferred.length)
+    );
+    const fallbackTubes = shuffleArray(
+      tubeOptions.filter(option => !option.preferred.length)
+    );
+
+    const selectedTubes = [
+      ...preferredTubes,
+      ...fallbackTubes
+    ].slice(0, ONI_CONFIG.hiddenLayerCount);
+
+    const chosen = [];
+
+    for (const option of selectedTubes) {
+      const candidates = option.preferred.length
+        ? option.preferred
+        : option.fallback;
+      const layerIndex = candidates[
+        Math.floor(Math.random() * candidates.length)
+      ];
+      chosen.push(position[option.tubeIndex][layerIndex].id);
+    }
+
+    return new Set(chosen);
+  }
+
+  function isConcealed(unit) {
+    return hiddenIds.has(unit.id) && !knownIds.has(unit.id);
+  }
+
+  function oniTopUnitRunLength(tube) {
+    if (!tube.length) {
+      return 0;
+    }
+
+    const topUnit = tube[tube.length - 1];
+
+    if (isConcealed(topUnit)) {
+      return 0;
+    }
+
+    const color = topUnit.color;
+    let count = 1;
+
+    for (let i = tube.length - 2; i >= 0; i--) {
+      if (isConcealed(tube[i])) {
+        break;
+      }
+
+      if (tube[i].color !== color) {
+        break;
+      }
+
+      count++;
+    }
+
+    return count;
+  }
+
+  function pourOniUnits(position, from, to) {
+    if (from === to) {
+      return [];
+    }
+
+    const source = position[from];
+    const destination = position[to];
+
+    if (!source.length || destination.length >= CAPACITY) {
+      return [];
+    }
+
+    const color = source[source.length - 1].color;
+
+    if (
+      destination.length &&
+      destination[destination.length - 1].color !== color
+    ) {
+      return [];
+    }
+
+    const amount = Math.min(
+      oniTopUnitRunLength(source),
+      CAPACITY - destination.length
+    );
+
+    if (amount <= 0) {
+      return [];
+    }
+
+    const moved = source.splice(source.length - amount, amount);
+    destination.push(...moved);
+    return moved;
+  }
+
+  function oniIsCompleteTube(tube) {
+    return (
+      tube.length === CAPACITY &&
+      tube.every(unit => unit.color === tube[0].color)
+    );
+  }
+
+  function allHiddenLayersRevealed() {
+    for (const id of hiddenIds) {
+      if (!knownIds.has(id)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  function oniIsSolved(position) {
+    const colorsSolved = position.every(
+      tube => tube.length === 0 || oniIsCompleteTube(tube)
+    );
+
+    return colorsSolved && allHiddenLayersRevealed();
+  }
+
+  function revealTopOfTube(tubeIndex) {
+    const tube = state[tubeIndex];
+
+    if (!tube || !tube.length) {
+      return;
+    }
+
+    const topUnit = tube[tube.length - 1];
+
+    if (hiddenIds.has(topUnit.id)) {
+      knownIds.add(topUnit.id);
+    }
+  }
+
+  function revealAfterMove(from, to) {
+    revealTopOfTube(from);
+    revealTopOfTube(to);
+  }
+
+  /* ---------- 共通表示・操作 ---------- */
+
+  function boardColumns(totalTubes) {
+    if (totalTubes === 8) {
+      return 4;
+    }
+
+    if (totalTubes === 12) {
+      return 6;
+    }
+
+    return 7;
+  }
+
+  function clamp(value) {
+    return Math.max(0, Math.min(255, value));
+  }
+
+  function adjustColor(hex, amount) {
+    const normalized = hex.replace("#", "");
+    const numeric = parseInt(normalized, 16);
+
+    const red = clamp((numeric >> 16) + amount);
+    const green = clamp(((numeric >> 8) & 0xff) + amount);
+    const blue = clamp((numeric & 0xff) + amount);
+
+    return `rgb(${red}, ${green}, ${blue})`;
+  }
+
+  function makeTexture(textureName) {
+    if (!textureName) {
+      return null;
+    }
+
+    const effect = document.createElement("div");
+    effect.className = `fx ${textureName}`;
+    return effect;
+  }
+
+  function ratingStars() {
+    if (moveCount <= targetMoves) {
+      return "★★★";
+    }
+
+    if (moveCount <= targetMoves + 10) {
+      return "★★";
+    }
+
+    return "★";
+  }
+
+  function render() {
+    const oni = isOniMode();
+
+    board.style.setProperty("--cols", boardColumns(state.length));
+    board.innerHTML = "";
+
+    state.forEach((tube, tubeIndex) => {
+      const button = document.createElement("button");
+      button.className = "tube";
+      button.type = "button";
+      button.setAttribute("aria-label", `ボトル${tubeIndex + 1}`);
+
+      if (selected === tubeIndex) {
+        button.classList.add("selected");
+      }
+
+      if (oni ? oniIsCompleteTube(tube) : isCompleteTube(tube)) {
+        button.classList.add("completed");
+      }
+
+      if (pulseIndex === tubeIndex) {
+        button.classList.add("pulse");
+      }
+
+      if (shakeIndex === tubeIndex) {
+        button.classList.add("shake");
+      }
+
+      const glass = document.createElement("div");
+      glass.className = "glass";
+
+      if (!tube.length) {
+        const emptyMark = document.createElement("div");
+        emptyMark.className = "empty-mark";
+        emptyMark.textContent = "·";
+        glass.appendChild(emptyMark);
+      }
+
+      tube.forEach((item, layerIndex) => {
+        const layer = document.createElement("div");
+        layer.className = "liquid" + (layerIndex === 0 ? " bottom" : "");
+        layer.style.bottom = `${4 + layerIndex * 43}px`;
+
+        if (oni && isConcealed(item)) {
+          layer.classList.add("hidden-layer");
+
+          const question = document.createElement("div");
+          question.className = "hidden-question";
+          question.textContent = "?";
+          layer.appendChild(question);
+        } else {
+          const colorIndex = oni ? item.color : item;
+          const colorData = COLOR_DATA[colorIndex];
+          const light = adjustColor(colorData.color, 48);
+          const dark = adjustColor(colorData.color, -42);
+
+          layer.style.background = `
+            linear-gradient(
+              180deg,
+              ${light},
+              ${colorData.color} 42%,
+              ${dark}
+            )
+          `;
+
+          const texture = makeTexture(colorData.texture);
+
+          if (texture) {
+            layer.appendChild(texture);
+          }
+        }
+
+        glass.appendChild(layer);
+      });
+
+      button.appendChild(glass);
+      button.addEventListener("click", () => handleTubeClick(tubeIndex));
+      board.appendChild(button);
+    });
+
+    moveInfo.textContent = `手数：${moveCount}　目標：${targetMoves}`;
+
+    if (cleared) {
+      clearMessage.innerHTML =
+        `CLEAR!　<span class="stars">${ratingStars()}</span>` +
+        `<span class="result-detail">${moveCount}手 ／ 目標${targetMoves}手</span>`;
+    } else {
+      clearMessage.textContent = "CLEAR!";
+    }
+
+    clearMessage.classList.toggle("show", cleared);
+    undoBtn.disabled = cleared || history.length === 0;
+    resetBtn.disabled = cleared;
+
+    difficultyButtons.forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.level === levelKey
+      );
+    });
+
+    pulseIndex = null;
+    shakeIndex = null;
+    fitAppToViewport();
+  }
+
+  function handleTubeClick(index) {
+    if (cleared) {
+      return;
+    }
+
+    const clickedTube = state[index];
+
+    if (selected === null) {
+      if (!clickedTube.length) {
+        shakeIndex = index;
+        render();
+        return;
+      }
+
+      selected = index;
+      render();
+      return;
+    }
+
+    if (selected === index) {
+      selected = null;
+      render();
+      return;
+    }
+
+    if (isOniMode()) {
+      const before = {
+        state: cloneUnitState(state),
+        knownIds: new Set(knownIds)
+      };
+
+      const movedUnits = pourOniUnits(state, selected, index);
+
+      if (movedUnits.length > 0) {
+        history.push(before);
+        moveCount++;
+        revealAfterMove(selected, index);
+        selected = null;
+        pulseIndex = index;
+
+        if (oniIsSolved(state)) {
+          cleared = true;
+        }
+
+        render();
+        return;
+      }
+    } else {
+      const before = cloneState(state);
+      const moved = pour(state, selected, index);
+
+      if (moved > 0) {
+        history.push(before);
+        moveCount++;
+        selected = null;
+        pulseIndex = index;
+
+        if (isSolved(state)) {
+          cleared = true;
+        }
+
+        render();
+        return;
+      }
+    }
+
+    if (clickedTube.length) {
+      selected = index;
+    } else {
+      shakeIndex = index;
+    }
+
+    render();
+  }
+
+  function resetCommonState() {
+    history = [];
+    moveCount = 0;
+    selected = null;
+    cleared = false;
+    pulseIndex = null;
+    shakeIndex = null;
+  }
+
+  function startNewPuzzle() {
+    if (isOniMode()) {
+      try {
+        const generated = generateOniPuzzle();
+        state = addUnitIds(generated.state);
+        hiddenIds = chooseHiddenLayers(state);
+        knownIds = new Set();
+
+        targetMoves = Math.max(
+          ONI_CONFIG.targetFloor,
+          generated.targetMoves + ONI_CONFIG.revealTargetAllowance
+        );
+
+        initialState = cloneUnitState(state);
+        initialKnownIds = new Set(knownIds);
+        resetCommonState();
+        render();
+      } catch (error) {
+        console.error(error);
+        resetCommonState();
+        board.innerHTML = "";
+        moveInfo.textContent = "手数：0　目標：--";
+        clearMessage.textContent = "問題生成に失敗しました。NEXTを押してください。";
+        clearMessage.classList.add("show");
+        fitAppToViewport();
+      }
+      return;
+    }
+
+    hiddenIds = new Set();
+    knownIds = new Set();
+    initialKnownIds = new Set();
+
+    const config = LEVELS[levelKey];
+    const generated = generatePuzzle(
+      config.colors,
+      config.attempts,
+      config.steps
+    );
+
+    state = generated.state;
+    targetMoves = generated.targetMoves;
+    initialState = cloneState(state);
+    resetCommonState();
+    render();
+  }
+
+  undoBtn.addEventListener("click", () => {
+    if (cleared || !history.length) {
+      return;
+    }
+
+    if (isOniMode()) {
+      const previous = history.pop();
+      state = previous.state;
+      knownIds = previous.knownIds;
+    } else {
+      state = history.pop();
+    }
+
+    moveCount = Math.max(0, moveCount - 1);
+    selected = null;
+    render();
+  });
+
+  resetBtn.addEventListener("click", () => {
+    if (cleared) {
+      return;
+    }
+
+    if (isOniMode()) {
+      state = cloneUnitState(initialState);
+      knownIds = new Set(initialKnownIds);
+    } else {
+      state = cloneState(initialState);
+    }
+
+    history = [];
+    moveCount = 0;
+    selected = null;
+    render();
+  });
+
+  nextBtn.addEventListener("click", () => {
+    startNewPuzzle();
+  });
+
+  difficultyButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      levelKey = button.dataset.level;
+      startNewPuzzle();
+    });
+  });
+
+  window.addEventListener("resize", fitAppToViewport);
+
+  startNewPuzzle();
+})();
+</script>
+
+</body>
+</html>
